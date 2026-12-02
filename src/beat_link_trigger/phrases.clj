@@ -9,13 +9,19 @@
   BRIDGE, OUTRO1 (rekordbox names without spaces), <beats left> is the
   number of beats until the next phrase starts (END after the last one),
   and <track> identifies the loaded track. When no phrase is known the
-  message is just: PHRASE NONE"
+  message is just: PHRASE NONE
+
+  Twenty-five times a second it also sends the color and level of the
+  master deck's RGB waveform where it is playing (a little ahead, to make
+  up for the lamps' delay): WAVE <deck> <red> <green> <blue> <level>, with
+  colors from 0 to 255 and a level from 0 to 1, or WAVE NONE."
   (:require [clojure.string :as str]
             [taoensso.timbre :as timbre])
   (:import [java.net DatagramPacket DatagramSocket InetAddress]
            [java.util Locale Timer TimerTask]
            [org.deepsymmetry.beatlink CdjStatus DeviceUpdate Util VirtualCdj]
-           [org.deepsymmetry.beatlink.data AnalysisTagFinder AnalysisTagListener BeatGrid BeatGridFinder TimeFinder]
+           [org.deepsymmetry.beatlink.data AnalysisTagFinder AnalysisTagListener BeatGrid BeatGridFinder TimeFinder
+            WaveformDetail WaveformFinder WaveformFinder$WaveformStyle]
            [org.deepsymmetry.cratedigger.pdb RekordboxAnlz$SongStructureBody RekordboxAnlz$SongStructureEntry
             RekordboxAnlz$SongStructureTag RekordboxAnlz$TaggedSection]))
 
@@ -72,6 +78,54 @@
                    :next   (if nxt (label nxt) "END")
                    :track  (if (instance? CdjStatus master) (.getRekordboxId ^CdjStatus master) 0)})))))))))
 
+(def ^:private wave-ahead-ms
+  "How far ahead of the playing position the waveform color is read, so
+  the lamps change color when the sound is heard."
+  80)
+
+(def ^:private wave-frames
+  "How many waveform frames (150 a second) are averaged for each color."
+  8)
+
+(defn- master-wave
+  "Reads the color and level of the tempo master deck's RGB waveform at
+  its playing position, or returns `nil` when they are not known."
+  []
+  (let [vcdj (VirtualCdj/getInstance)
+        tf   (TimeFinder/getInstance)
+        wf   (WaveformFinder/getInstance)]
+    (when (and (.isRunning vcdj) (.isRunning tf) (.isRunning wf))
+      (when-let [^DeviceUpdate master (.getTempoMaster vcdj)]
+        (let [n                     (.getDeviceNumber master)
+              ms                    (.getTimeFor tf n)
+              ^WaveformDetail detail (.getLatestDetailFor wf n)]
+          (when (and detail (>= ms 0) (= WaveformFinder$WaveformStyle/RGB (.-style detail)))
+            (let [frames (.getFrameCount detail)
+                  end    (min frames (Util/timeToHalfFrame (+ ms wave-ahead-ms)))
+                  start  (max 0 (- end wave-frames))]
+              (when (> end start)
+                ;; Louder frames count more in the color; the level is the average height.
+                (loop [i start, r 0.0, g 0.0, b 0.0, w 0.0, h 0]
+                  (if (< i end)
+                    (let [height (.segmentHeight detail i 1)
+                          ^java.awt.Color c (.segmentColor detail i 1)
+                          weight (+ 0.2 height)]
+                      (recur (inc i) (+ r (* weight (.getRed c))) (+ g (* weight (.getGreen c)))
+                             (+ b (* weight (.getBlue c))) (+ w weight) (+ h height)))
+                    {:deck  n
+                     :red   (int (/ r w))
+                     :green (int (/ g w))
+                     :blue  (int (/ b w))
+                     :level (/ (double h) (* 31.0 (- end start)))}))))))))))
+
+(defn- wave-message
+  "Builds the waveform text sent to HuePush."
+  [w]
+  (if w
+    (String/format Locale/ROOT "WAVE %d %d %d %d %.3f"
+                   (to-array [(int (:deck w)) (int (:red w)) (int (:green w)) (int (:blue w)) (double (:level w))]))
+    "WAVE NONE"))
+
 (defn- message
   "Builds the text sent to HuePush."
   [p]
@@ -118,5 +172,12 @@
                         (catch Throwable t
                           (timbre/warn t "Problem sending the phrase to HuePush.")))))]
       (.scheduleAtFixedRate timer task 1000 100)
+      (.scheduleAtFixedRate timer (proxy [TimerTask] []
+                                    (run []
+                                      (try
+                                        (send! (wave-message (master-wave)))
+                                        (catch Throwable t
+                                          (timbre/warn t "Problem sending the waveform color to HuePush.")))))
+                            1000 40)
       (reset! sender timer)
       (timbre/info "Sending the master phrase to HuePush on UDP port" port))))
