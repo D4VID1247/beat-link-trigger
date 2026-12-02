@@ -16,6 +16,7 @@
             [beat-link-trigger.simulator :as sim]
             [beat-link-trigger.show :as show]
             [beat-link-trigger.show-util :as show-util]
+            [beat-link-trigger.lossless :as lossless]
             [beat-link-trigger.prefs :as prefs]
             [beat-link-trigger.util :as util]
             [beat-carabiner.core :as beat-carabiner]
@@ -1905,14 +1906,19 @@
     (try
       (.start (BeatFinder/getInstance))
       (catch java.net.BindException e
-        (timbre/error e "Unable to start Beat Finder, is rekordbox or another instance running? Staying offline.")
-        (seesaw/invoke-now
-         (seesaw/alert @trigger-frame
-                       (str "<html>Unable to listen for beat packets, socket is in use.<br>"
-                            "Is rekordbox or another DJ Link program running?")
-                       :title "Failed to Go Online" :type :error)
-         (.stop virtual-cdj)
-         (.setSelected (online-menu-item) false)))
+        ;; XDJ-AZ Link shows no dialog: its window reports the busy port in red, and we keep trying
+        ;; every two seconds, so it starts working as soon as the other program is closed.
+        (timbre/error e "Unable to start Beat Finder, is rekordbox or another instance running? Will keep trying.")
+        (lossless/set-beat-port-busy true)
+        (future
+          (loop []
+            (Thread/sleep 2000)
+            (if (try (.start (BeatFinder/getInstance)) true
+                     (catch java.net.BindException _ false)
+                     (catch Throwable t (timbre/error t "Problem starting Beat Finder.") false))
+              (do (timbre/info "Beat Finder started, the beat port is free again.")
+                  (lossless/set-beat-port-busy false))
+              (recur)))))
       (catch Throwable t
         (timbre/error t "Problem starting Beat Finder, staying offline.")
         (seesaw/invoke-now

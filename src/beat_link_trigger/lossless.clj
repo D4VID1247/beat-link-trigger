@@ -185,6 +185,16 @@
   []
   (and (util/online?) (.isRunning waveform-finder)))
 
+(defonce ^{:private true
+           :doc     "Set while another program holds the DJ Link beat port."}
+  beat-port-busy (atom false))
+
+(defn set-beat-port-busy
+  "Records whether another program holds the DJ Link beat port, which
+  the window reports in red until it is free again."
+  [busy?]
+  (reset! beat-port-busy (boolean busy?)))
+
 (defn- interface-count
   "Counts the network interfaces through which the XDJ-AZ is seen."
   []
@@ -442,6 +452,7 @@
                              right)
                      (status label-grey "ABLETON LINK" right))
              right (cond
+                     @beat-port-busy  (status offline-red "PORT OCCUPÉ (AUTRE LOGICIEL DJ LINK)" right)
                      (not online?)    (status offline-red "ETHERNET" right)
                      (> interfaces 1) (status master-orange "ETHERNET + USB" right)
                      :else            (status link-green "ETHERNET" right))]
@@ -551,7 +562,7 @@
                                     (show true)))
                                 ;; Only redraw when something we show has changed.
                                 (let [now [(when @players-shown (mapv deck-state decks))
-                                           (players-visible?) (interface-count) (link-bpm)]]
+                                           (players-visible?) (interface-count) (link-bpm) @beat-port-busy]]
                                   (when (not= now @painted)
                                     (reset! painted now)
                                     (.repaint ^JComponent header)

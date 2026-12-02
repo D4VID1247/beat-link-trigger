@@ -51,6 +51,17 @@
      (show/reopen-specified-shows show))
    (lossless/show-window triggers/quit)))  ; The only window XDJ-AZ Link shows.
 
+(defn- beat-port-free?
+  "Checks that no other program is listening to the DJ Link beat port."
+  []
+  (if (.isRunning (org.deepsymmetry.beatlink.BeatFinder/getInstance))
+    true
+    (try
+      (.close (java.net.DatagramSocket. (int org.deepsymmetry.beatlink.BeatFinder/BEAT_PORT)))
+      true
+      (catch java.net.BindException _ false)
+      (catch Throwable _ true))))
+
 (defn try-going-online
   "Search for the XDJ-AZ on the DJ Link network for as long as it takes,
   without presenting any dialog: the main window is shown right away,
@@ -67,6 +78,13 @@
      (lossless/ensure-ethernet-only)       ; Keep DJ Link traffic off the USB cable before we start listening.
      (timbre/info "Trying to go online, Use Real Player Number?" real-player?)
      (loop []
+       ;; Another DJ Link program (rekordbox, Beat Link Trigger, a second XDJ-AZ Link) holding the beat port
+       ;; would make us fail halfway: wait for it to be free, reporting it in red in the window.
+       (while (not (beat-port-free?))
+         (lossless/set-beat-port-busy true)
+         (when (.isRunning device-finder) (.stop device-finder))
+         (Thread/sleep 2000))
+       (lossless/set-beat-port-busy false)
        (let [online? (try
                        (.start device-finder)  ; Has no effect if it is already running.
                        (when (seq (.getCurrentDevices device-finder))
