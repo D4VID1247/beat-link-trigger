@@ -76,6 +76,10 @@
      (lossless/show-window triggers/quit)  ; The only window XDJ-AZ Link shows, visible while we search.
      (phrases/start)                      ; Phrase of the master deck sent to HuePush.
      (lossless/ensure-ethernet-only)       ; Keep DJ Link traffic off the USB cable before we start listening.
+     ;; Use a fresh dbserver connection for every request. A connection the XDJ-AZ answered late gets out of step
+     ;; (each answer read is the one for an earlier request), and since requests keep coming it was never closed:
+     ;; titles and waveforms stayed missing while errors were logged twenty times a second, slowing the whole Mac.
+     (.setIdleLimit (org.deepsymmetry.beatlink.dbserver.ConnectionManager/getInstance) 0)
      (timbre/info "Trying to go online, Use Real Player Number?" real-player?)
      (loop []
        ;; Another DJ Link program (rekordbox, Beat Link Trigger, a second XDJ-AZ Link) holding the beat port
