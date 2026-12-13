@@ -5,6 +5,7 @@
             [beat-link-trigger.logs :as logs]
             [beat-link-trigger.lossless :as lossless]
             [beat-link-trigger.phrases :as phrases]
+            [beat-link-trigger.activity :as activity]
             [beat-link-trigger.menus :as menus]
             [beat-link-trigger.prefs :as prefs]
             [beat-link-trigger.settings :as settings]
@@ -118,6 +119,7 @@
          last-problem (atom nil)]  ; So we only log a recurring problem once.
      (lossless/show-window triggers/quit)  ; The only window XDJ-AZ Link shows, visible while we search.
      (phrases/start)                      ; Phrase of the master deck sent to HuePush.
+     (activity/start)                     ; One summary line in the log every 30 seconds.
      (lossless/ensure-ethernet-only)       ; Keep DJ Link traffic off the USB cable before we start listening.
      (watch-dbserver-desync)               ; Reuse dbserver connections, but drop one that gets out of step.
      (timbre/info "Trying to go online, Use Real Player Number?" real-player?)

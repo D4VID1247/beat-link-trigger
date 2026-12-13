@@ -15,7 +15,7 @@ import java.util.concurrent.FutureTask;
  * remembered for a minute before it may be asked again. The XDJ-AZ reads all of this from its USB stick while
  * it plays; repeated requests (up to thirty a second were seen) made it stall.
  */
-final class OnceCache {
+public final class OnceCache {
     private static final Logger logger = LoggerFactory.getLogger(OnceCache.class);
     private static final long KEEP_FOUND_MS = 60L * 60L * 1000L;
     private static final long KEEP_MISSING_MS = 60L * 1000L;
@@ -27,6 +27,14 @@ final class OnceCache {
     }
 
     private static final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicLong asked = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong served = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Number of requests actually sent on (for the XDJ-AZ Link activity summary). */
+    public static long asked() { return asked.get(); }
+
+    /** Number of requests answered from the cache instead. */
+    public static long served() { return served.get(); }
 
     private OnceCache() {}
 
@@ -37,7 +45,7 @@ final class OnceCache {
             Object value = null;
             try { value = entry.task.get(); } catch (Exception e) { /* remembered failure */ }
             final long age = System.currentTimeMillis() - entry.done;
-            if (age < (value != null ? KEEP_FOUND_MS : KEEP_MISSING_MS)) return (T) value;
+            if (age < (value != null ? KEEP_FOUND_MS : KEEP_MISSING_MS)) { served.incrementAndGet(); return (T) value; }
             entries.remove(key, entry);
             entry = null;
         }
@@ -45,11 +53,13 @@ final class OnceCache {
             final Entry fresh = new Entry(new FutureTask<>(() -> loader.call()));
             final Entry previous = entries.putIfAbsent(key, fresh);
             if (previous == null) {
+                asked.incrementAndGet();
                 fresh.task.run();
                 fresh.done = System.currentTimeMillis();
                 if (entries.size() > 2000) entries.clear();
                 entry = fresh;
             } else {
+                served.incrementAndGet();
                 entry = previous;
             }
         }
