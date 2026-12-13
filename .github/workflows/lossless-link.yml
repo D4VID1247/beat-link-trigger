@@ -49,6 +49,26 @@ jobs:
         mkdir Input
         mv target/beat-link-trigger.jar Input/lossless-link.jar
 
+    - name: Patch Beat Link so each track's data is asked of the XDJ-AZ only once
+      run: |
+        set -o pipefail
+        git clone -q https://github.com/Deep-Symmetry/beat-link.git "$RUNNER_TEMP/beat-link"
+        git -C "$RUNNER_TEMP/beat-link" checkout -q 1483c006162237bd2681aab95288c345241bcd2d
+        src="$RUNNER_TEMP/beat-link/src/main/java"
+        python3 .github/patches/patch_finders.py "$src"
+        cp .github/patches/OnceCache.java "$src/org/deepsymmetry/beatlink/data/"
+        mkdir -p "$RUNNER_TEMP/patched"
+        cd "$src"
+        javac -nowarn -proc:none --release 17 -cp "$GITHUB_WORKSPACE/Input/lossless-link.jar" -d "$RUNNER_TEMP/patched" \
+          org/deepsymmetry/beatlink/data/OnceCache.java org/deepsymmetry/beatlink/data/MetadataFinder.java \
+          org/deepsymmetry/beatlink/data/WaveformFinder.java org/deepsymmetry/beatlink/data/BeatGridFinder.java \
+          org/deepsymmetry/beatlink/data/AnalysisTagFinder.java 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+        cd "$GITHUB_WORKSPACE"
+        zip -q -d Input/lossless-link.jar 'org/deepsymmetry/beatlink/data/MetadataFinder*' 'org/deepsymmetry/beatlink/data/WaveformFinder*' \
+          'org/deepsymmetry/beatlink/data/BeatGridFinder*' 'org/deepsymmetry/beatlink/data/AnalysisTagFinder*'
+        (cd "$RUNNER_TEMP/patched" && zip -q -r "$GITHUB_WORKSPACE/Input/lossless-link.jar" org)
+        unzip -l Input/lossless-link.jar | grep -c 'beatlink/data/OnceCache'
+
     - name: Prepare Java 21 for packaging
       uses: actions/setup-java@v4
       with:
