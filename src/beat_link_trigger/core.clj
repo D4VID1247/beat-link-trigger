@@ -62,6 +62,49 @@
       (catch java.net.BindException _ false)
       (catch Throwable _ true))))
 
+;; The XDJ-AZ reads track details from the USB stick for us through its dbserver. Opening a new connection for
+;; every request (version 1.0.17) made it work much harder over a long session, until it could no longer read the
+;; stick. Connections are reused again, as Beat Link normally does; only one that got out of step (the answer read
+;; belongs to an earlier request, which used to loop forever) is closed: for a few seconds, connections are closed as
+;; soon as they are released, so the next request starts on a clean one.
+(defonce ^:private desync-reset (atom 0))
+
+(defn- desync-error?
+  "Checks whether a logged exception, or one of its causes, is a dbserver
+  answer that belongs to another request."
+  [^Throwable t]
+  (loop [t t, n 0]
+    (cond
+      (or (nil? t) (> n 5))                                         false
+      (some-> (.getMessage t) (str/includes? "wrong transaction ID")) true
+      :else                                                          (recur (.getCause t) (inc n)))))
+
+(defn- reset-dbserver-connections
+  "Closes dbserver connections as soon as they are released, for a few
+  seconds, then goes back to reusing them."
+  []
+  (let [now (System/currentTimeMillis)]
+    (when (> (- now @desync-reset) 5000)
+      (reset! desync-reset now)
+      (let [cm (org.deepsymmetry.beatlink.dbserver.ConnectionManager/getInstance)]
+        (timbre/warn "dbserver connection out of step: closing it so the next request starts clean.")
+        (.setIdleLimit cm 0)
+        (future
+          (Thread/sleep 3000)
+          (.setIdleLimit cm 1))))))
+
+(defn- watch-dbserver-desync
+  "Restores normal reuse of dbserver connections and watches the log for
+  connections that get out of step."
+  []
+  (.setIdleLimit (org.deepsymmetry.beatlink.dbserver.ConnectionManager/getInstance) 1)
+  (timbre/merge-config!
+   {:appenders {:dbserver-desync {:enabled? true
+                                  :min-level :warn
+                                  :fn (fn [data]
+                                        (when (desync-error? (:?err data))
+                                          (reset-dbserver-connections)))}}}))
+
 (defn try-going-online
   "Search for the XDJ-AZ on the DJ Link network for as long as it takes,
   without presenting any dialog: the main window is shown right away,
@@ -76,10 +119,7 @@
      (lossless/show-window triggers/quit)  ; The only window XDJ-AZ Link shows, visible while we search.
      (phrases/start)                      ; Phrase of the master deck sent to HuePush.
      (lossless/ensure-ethernet-only)       ; Keep DJ Link traffic off the USB cable before we start listening.
-     ;; Use a fresh dbserver connection for every request. A connection the XDJ-AZ answered late gets out of step
-     ;; (each answer read is the one for an earlier request), and since requests keep coming it was never closed:
-     ;; titles and waveforms stayed missing while errors were logged twenty times a second, slowing the whole Mac.
-     (.setIdleLimit (org.deepsymmetry.beatlink.dbserver.ConnectionManager/getInstance) 0)
+     (watch-dbserver-desync)               ; Reuse dbserver connections, but drop one that gets out of step.
      (timbre/info "Trying to go online, Use Real Player Number?" real-player?)
      (loop []
        ;; Another DJ Link program (rekordbox, Beat Link Trigger, a second XDJ-AZ Link) holding the beat port

@@ -1864,9 +1864,8 @@
   use. Also updates the Online menu item to show our player number."
   []
   (.start metadata-finder)
-  (.start (CrateDigger/getInstance))
-  (.start (SignatureFinder/getInstance))
-  (.start (ArtFinder/getInstance))
+  ;; XDJ-AZ Link shows no album art and needs no track signatures or downloaded databases: every one of those
+  ;; is one more thing the XDJ-AZ must read from the USB stick while it is playing, so they are not started.
   (.start (BeatGridFinder/getInstance))
   (.start (TimeFinder/getInstance))
   (.setFindDetails (WaveformFinder/getInstance) true)
