@@ -1,0 +1,60 @@
+Retrieving beat-carabiner/beat-carabiner/8.1.0-SNAPSHOT/beat-carabiner-8.1.0-20261212.070204-11.pom from clojars
+Retrieving org/clojure/clojure/1.12.8/clojure-1.12.8.pom from central
+Retrieving org/deepsymmetry/lib-carabiner/1.3.0/lib-carabiner-1.3.0.pom from central
+Retrieving beat-carabiner/beat-carabiner/8.1.0-SNAPSHOT/beat-carabiner-8.1.0-20261212.070204-11.jar from clojars
+Retrieving org/deepsymmetry/lib-carabiner/1.3.0/lib-carabiner-1.3.0.jar from central
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated glob@7.1.3: Glob versions prior to v9 are no longer supported
+
+added 180 packages, and audited 181 packages in 6s
+
+36 packages are looking for funding
+  run `npm fund` for details
+
+13 vulnerabilities (6 moderate, 5 high, 2 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+> local-docs
+> npx antora --fetch doc/antora-playbook-embedded.yml
+
+Compiling beat-link-trigger.BeatLinkTrigger
+Compiling beat-link-trigger.about
+Compiling beat-link-trigger.carabiner
+2026-12-13T19:27:21.881Z sjc20-av657-ea8abba8-86a3-4743-bb83-9615411554e3-7213A2869DA7.local WARN [oshi.software.os.mac.MacOperatingSystem:145] - Unable to parse version 15.8 to a codename.
+Compiling beat-link-trigger.core
+Compiling beat-link-trigger.editors
+Compiling beat-link-trigger.expression-report
+Compiling beat-link-trigger.expressions
+Compiling beat-link-trigger.expressions.show
+Compiling beat-link-trigger.expressions.triggers
+Compiling beat-link-trigger.help
+Compiling beat-link-trigger.logs
+Compiling beat-link-trigger.lossless
+Compiling beat-link-trigger.menus
+Compiling beat-link-trigger.nrepl
+Compiling beat-link-trigger.overlay
+Compiling beat-link-trigger.phrases
+Compiling beat-link-trigger.players
+Compiling beat-link-trigger.playlist-writer
+Compiling beat-link-trigger.prefs
+Compiling beat-link-trigger.settings
+Compiling beat-link-trigger.settings-loader
+Compiling beat-link-trigger.show
+Compiling beat-link-trigger.show-cues
+Compiling beat-link-trigger.show-phrases
+Compiling beat-link-trigger.show-util
+Compiling beat-link-trigger.simulator
+Compiling beat-link-trigger.socket-picker
+Compiling beat-link-trigger.track-loader
+Compiling beat-link-trigger.tree-node
+Compiling beat-link-trigger.triggers
+Compiling beat-link-trigger.util
+Created /Users/runner/work/beat-link-trigger/beat-link-trigger/target/beat-link-trigger-0.0.0-1-0x3c56.jar
+Created /Users/runner/work/beat-link-trigger/beat-link-trigger/target/beat-link-trigger.jar
